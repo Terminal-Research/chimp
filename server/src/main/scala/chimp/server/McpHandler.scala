@@ -230,9 +230,11 @@ class McpServerHandler[F[_]](
         serverInfo = Implementation(
           name = options.name,
           version = options.version,
-          title = Option.when(negotiated.supportsImplementationTitle)(
-            options.title
-          ).flatten
+          title = Option
+            .when(negotiated.supportsImplementationTitle)(
+              options.title
+            )
+            .flatten
         )
       )
     (JSONRPCMessage.Response(id = id, result = result.asJson), negotiated)

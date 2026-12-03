@@ -9,7 +9,7 @@ enum ProtocolVersion(val name: String):
 
   /** Whether this revision supports `Implementation.title`. */
   def supportsImplementationTitle: Boolean = this match
-    case V2025_03_26 => false
+    case V2025_03_26               => false
     case V2025_06_18 | V2025_11_25 => true
 
 final case class ProtocolVersionRegistry(
