@@ -615,6 +615,26 @@ class McpHandlerSpec extends AnyFlatSpec with Matchers:
         ) shouldBe Some(5)
       case _ => fail("Expected Response")
 
+  it should "preserve explicit nulls in structured tool results" in:
+    val payload = Json.obj(
+      "label" -> Json.Null,
+      "items" -> Json.arr(Json.Null, Json.obj("description" -> Json.Null))
+    )
+    val nullableTool = tool("nullable")
+      .input[EchoInput]
+      .handleOutput: _ =>
+        ToolOutput.structured(List(ToolContent.Text(text = payload.noSpaces)), payload)
+    val server = McpHandler(List(nullableTool), "Test", "1.0.0", true)
+    val req: JSONRPCMessage = Request(
+      method = "tools/call",
+      params = Some(Json.obj("name" -> "nullable".asJson, "arguments" -> EchoInput("hello").asJson)),
+      id = RequestId("nullable")
+    )
+
+    val result = extractJsonFromResponse(server.handleJsonRpc(req.asJson, Seq.empty)).hcursor.downField("result")
+    result.downField("structuredContent").focus shouldBe Some(payload)
+    result.downField("_meta").focus shouldBe None
+
   it should "reject schema-declared tool output without structured content" in:
     // Given
     val params = Json.obj(

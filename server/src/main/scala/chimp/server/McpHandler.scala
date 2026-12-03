@@ -32,18 +32,24 @@ enum McpResponse:
     case EmptyAcceptResponse    => None
     case ErrorResponse(_, json) => json
 
+  /** Omit absent protocol fields while preserving a tool's structured JSON. */
   def withNullsDroppedDeep: McpResponse = this match
     case JsonResponse(json) =>
-      JsonResponse(dropNullsPreservingJsonRpcId(json))
+      JsonResponse(dropProtocolNulls(json))
     case EmptyAcceptResponse       => this
     case ErrorResponse(code, json) =>
-      ErrorResponse(code, json.map(dropNullsPreservingJsonRpcId))
+      ErrorResponse(code, json.map(dropProtocolNulls))
 
-  private def dropNullsPreservingJsonRpcId(json: Json): Json =
-    val dropped = json.deepDropNullValues
+  private def dropProtocolNulls(json: Json): Json =
+    val structured = json.hcursor.downField("result").downField("structuredContent")
+    val protocol = structured.delete.top.getOrElse(json).deepDropNullValues
+    val response = structured.focus
+      .filterNot(_.isNull)
+      .fold(protocol): payload =>
+        protocol.deepMerge(Json.obj("result" -> Json.obj("structuredContent" -> payload)))
     val idIsNull = json.hcursor.downField("id").focus.exists(_.isNull)
-    if idIsNull then dropped.deepMerge(Json.obj("id" -> Json.Null))
-    else dropped
+    if idIsNull then response.deepMerge(Json.obj("id" -> Json.Null))
+    else response
 
 /** Lifecycle phase associated with an MCP session. */
 enum McpSessionPhase:
